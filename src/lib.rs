@@ -1,6 +1,6 @@
 //! SigmaOS-apt-show-source — Debian Sources-index parser & lookup.
 //!
-//! Inspired by Debian's `apt-show-source`: parses the `Sources` index
+//! SigmaOS-native component's `apt-show-source`: parses the `Sources` index
 //! (source-package records: `Package`, `Version`, `Directory`, `Files` with
 //! per-file checksums, `Homepage`, maintainer fields) and answers "show me
 //! the source for package X" queries.
