@@ -72,21 +72,24 @@ impl SourcesIndex {
     pub fn parse(input: &str) -> ComponentResult<Self> {
         let mut idx = SourcesIndex::new();
         let mut cur = SourcePkg::default();
-        let mut have_pkg = false;
         let mut section = String::new(); // "", "files", "binaries"
         let mut pending_file: Option<SourceFile> = None;
 
         macro_rules! flush_file {
             () => {
-                if let Some(f) = pending_file.take() { cur.files.push(f); }
+                if let Some(f) = pending_file.take() {
+                    cur.files.push(f);
+                }
             };
         }
         macro_rules! flush {
             () => {
-                if have_pkg {
+                if !cur.package.is_empty() {
                     flush_file!();
-                    idx.by_name.entry(cur.package.clone()).or_default().push(std::mem::take(&mut cur));
-                    have_pkg = false;
+                    idx.by_name
+                        .entry(cur.package.clone())
+                        .or_default()
+                        .push(std::mem::take(&mut cur));
                 }
                 section.clear();
             };
@@ -121,28 +124,47 @@ impl SourcesIndex {
                         }
                     }
                     "binaries" => {
-                        cur.binaries.extend(t.split_whitespace().map(|s| s.to_string()));
+                        cur.binaries
+                            .extend(t.split_whitespace().map(|s| s.to_string()));
                     }
                     _ => {}
                 }
                 continue;
             }
             // New field.
-            let Some((key, val)) = line.split_once(':') else { continue };
+            let Some((key, val)) = line.split_once(':') else {
+                continue;
+            };
             let key = key.trim();
             let val = val.trim();
             match key {
-                "Package" => { flush!(); cur.package = val.to_string(); have_pkg = true; }
-                "Version" => { cur.version = val.to_string(); }
-                "Directory" => { cur.directory = val.to_string(); }
-                "Homepage" => { cur.homepage = val.to_string(); }
-                "Maintainer" => { cur.maintainer = val.to_string(); }
-                "Files" => { section = "files".into(); }
+                "Package" => {
+                    flush!();
+                    cur.package = val.to_string();
+                }
+                "Version" => {
+                    cur.version = val.to_string();
+                }
+                "Directory" => {
+                    cur.directory = val.to_string();
+                }
+                "Homepage" => {
+                    cur.homepage = val.to_string();
+                }
+                "Maintainer" => {
+                    cur.maintainer = val.to_string();
+                }
+                "Files" => {
+                    section = "files".into();
+                }
                 "Binaries" => {
-                    cur.binaries.extend(val.split_whitespace().map(|x| x.to_string()));
+                    cur.binaries
+                        .extend(val.split_whitespace().map(|x| x.to_string()));
                     section = "binaries".into();
                 }
-                _ => { section.clear(); }
+                _ => {
+                    section.clear();
+                }
             }
         }
         flush!();
@@ -156,7 +178,10 @@ impl SourcesIndex {
 
     /// Find the source package that builds binary `bin`.
     pub fn source_of_binary(&self, bin: &str) -> Option<&SourcePkg> {
-        self.by_name.values().flatten().find(|s| s.binaries.iter().any(|b| b == bin))
+        self.by_name
+            .values()
+            .flatten()
+            .find(|s| s.binaries.iter().any(|b| b == bin))
     }
 
     /// All source package names (sorted).
