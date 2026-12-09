@@ -21,8 +21,13 @@ pub enum ComponentError {
 /// Result alias for component operations.
 pub type ComponentResult<T> = Result<T, ComponentError>;
 
-/// One source file entry inside a `Files:` block.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One source file entry inside a `Files:`/`Checksums-*:` block.
+///
+/// Real Sources-index records use Debian Policy §5.5.1 multiline fields:
+/// `Files:` carries `<md5sum> <size> <filename>` and
+/// `Checksums-Sha1:`/`Checksums-Sha256:`/`Checksums-Sha512:` carry the same
+/// `<hash> <size> <filename>` triple for the stronger algorithms.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SourceFile {
     /// Filename (e.g. `bash_5.2.orig.tar.xz`).
     pub name: String,
@@ -34,6 +39,8 @@ pub struct SourceFile {
     pub sha1: String,
     /// SHA256 hex digest.
     pub sha256: String,
+    /// SHA512 hex digest.
+    pub sha512: String,
 }
 
 /// One parsed `Sources` stanza.
@@ -55,6 +62,35 @@ pub struct SourcePkg {
     pub files: Vec<SourceFile>,
 }
 
+impl SourcePkg {
+    /// Download URLs for each source file given a mirror base URI —
+    /// `<base>/<Directory>/<filename>`, how `apt-get source` fetches them.
+    pub fn file_urls(&self, base: &str) -> Vec<String> {
+        let base = base.trim_end_matches('/');
+        let dir = self.directory.trim_matches('/');
+        self.files
+            .iter()
+            .map(|f| format!("{}/{}/{}", base, dir, f.name))
+            .collect()
+    }
+
+    /// The `.dsc` control-file URL for this source version. Pool filenames
+    /// percent-encode `:` in versions as `%3a`.
+    pub fn dsc_url(&self, base: &str) -> Option<String> {
+        if self.package.is_empty() || self.version.is_empty() {
+            return None;
+        }
+        let ver = self.version.replace(':', "%3a");
+        Some(format!(
+            "{}/{}/{}_{}.dsc",
+            base.trim_end_matches('/'),
+            self.directory.trim_matches('/'),
+            self.package,
+            ver
+        ))
+    }
+}
+
 /// Parsed `Sources` index.
 #[derive(Debug, Default)]
 pub struct SourcesIndex {
@@ -68,28 +104,27 @@ impl SourcesIndex {
     }
 
     /// Parse `Sources` text. Stanzas separated by blank lines; `Key: value`
-    /// fields; `Files:`/`Binaries:` are space-separated continuation lists.
+    /// fields; `Files:`/`Checksums-Sha*:`/`Binaries:` are continuation
+    /// lists. File lines are `<hash> <size> <filename>` triples; entries
+    /// for the same filename across the checksum fields are merged.
     pub fn parse(input: &str) -> ComponentResult<Self> {
         let mut idx = SourcesIndex::new();
         let mut cur = SourcePkg::default();
-        let mut section = String::new(); // "", "files", "binaries"
-        let mut pending_file: Option<SourceFile> = None;
+        let mut section = String::new(); // "", "files", "sha1", "sha256", "sha512", "binaries"
+                                         // filename → entry, merged across Files/Checksums-* fields.
+        let mut files_map: BTreeMap<String, SourceFile> = BTreeMap::new();
 
-        macro_rules! flush_file {
-            () => {
-                if let Some(f) = pending_file.take() {
-                    cur.files.push(f);
-                }
-            };
-        }
         macro_rules! flush {
             () => {
                 if !cur.package.is_empty() {
-                    flush_file!();
+                    cur.files = files_map.values().cloned().collect();
+                    files_map.clear();
                     idx.by_name
                         .entry(cur.package.clone())
                         .or_default()
                         .push(std::mem::take(&mut cur));
+                } else {
+                    files_map.clear();
                 }
                 section.clear();
             };
@@ -102,25 +137,27 @@ impl SourcesIndex {
                 continue;
             }
             if line.starts_with(' ') || line.starts_with('\t') {
-                // Continuation line.
                 let t = line.trim();
                 match section.as_str() {
-                    "files" => {
-                        // A file stanza continuation adds fields to pending_file
-                        // OR starts a new file entry "name size md5 sha1 sha256".
+                    "files" | "sha1" | "sha256" | "sha512" => {
+                        // <hash> <size> <filename>
                         let toks: Vec<&str> = t.split_whitespace().collect();
-                        if toks.len() >= 5 && toks[1].chars().all(|c| c.is_ascii_digit()) {
-                            flush_file!();
-                            pending_file = Some(SourceFile {
-                                name: toks[0].to_string(),
-                                size: toks[1].parse().unwrap_or(0),
-                                md5: toks[2].to_string(),
-                                sha1: toks[3].to_string(),
-                                sha256: toks[4].to_string(),
-                            });
-                        } else if let Some(f) = pending_file.as_mut() {
-                            // continuation of checksum fields (rare)
-                            let _ = f;
+                        if toks.len() == 3 {
+                            if let Ok(size) = toks[1].parse::<u64>() {
+                                let e = files_map.entry(toks[2].to_string()).or_insert_with(|| {
+                                    SourceFile {
+                                        name: toks[2].to_string(),
+                                        ..SourceFile::default()
+                                    }
+                                });
+                                e.size = size;
+                                match section.as_str() {
+                                    "files" => e.md5 = toks[0].to_string(),
+                                    "sha1" => e.sha1 = toks[0].to_string(),
+                                    "sha256" => e.sha256 = toks[0].to_string(),
+                                    _ => e.sha512 = toks[0].to_string(),
+                                }
+                            }
                         }
                     }
                     "binaries" => {
@@ -156,6 +193,15 @@ impl SourcesIndex {
                 }
                 "Files" => {
                     section = "files".into();
+                }
+                "Checksums-Sha1" => {
+                    section = "sha1".into();
+                }
+                "Checksums-Sha256" => {
+                    section = "sha256".into();
+                }
+                "Checksums-Sha512" => {
+                    section = "sha512".into();
                 }
                 "Binaries" => {
                     cur.binaries
@@ -204,7 +250,7 @@ impl SourcesIndex {
 mod tests {
     use super::*;
 
-    const SRC: &str = "Package: bash\nVersion: 5.2.15-2\nDirectory: pool/main/b/bash\nHomepage: https://www.gnu.org/software/bash/\nMaintainer: Chet <chet@gnu.org>\nBinaries: bash bash-static bash-doc\nFiles:\n bash_5.2.15.orig.tar.gz 12345 abc def 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n bash_5.2.15-2.debian.tar.xz 999 aaa bbb ccc\n\nPackage: zlib\nVersion: 1.2.13.dfsg-1\nDirectory: pool/main/z/zlib\nBinaries: zlib1g\n";
+    const SRC: &str = "Package: bash\nVersion: 5.2.15-2\nDirectory: pool/main/b/bash\nHomepage: https://www.gnu.org/software/bash/\nMaintainer: Chet <chet@gnu.org>\nBinaries: bash bash-static bash-doc\nFiles:\n d41d8cd98f00b204e9800998ecf8427e 12345 bash_5.2.15.orig.tar.gz\n 5d41402abc4b2a76b9719d911017c592 999 bash_5.2.15-2.debian.tar.xz\nChecksums-Sha256:\n e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 12345 bash_5.2.15.orig.tar.gz\n 2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3 999 bash_5.2.15-2.debian.tar.xz\n\nPackage: zlib\nVersion: 1.2.13.dfsg-1\nDirectory: pool/main/z/zlib\nBinaries: zlib1g\n";
 
     #[test]
     fn parses_source_stanzas() {
@@ -221,9 +267,18 @@ mod tests {
         let idx = SourcesIndex::parse(SRC).unwrap();
         let b = &idx.get("bash")[0];
         assert_eq!(b.files.len(), 2);
-        assert_eq!(b.files[0].name, "bash_5.2.15.orig.tar.gz");
-        assert_eq!(b.files[0].size, 12345);
-        assert_eq!(b.files[0].sha256.len(), 64);
+        let f = &b.files[0];
+        assert_eq!(f.name, "bash_5.2.15-2.debian.tar.xz");
+        assert_eq!(f.size, 999);
+        assert_eq!(f.md5, "5d41402abc4b2a76b9719d911017c592");
+        // sha256 merged from Checksums-Sha256 by filename
+        assert_eq!(
+            f.sha256,
+            "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3"
+        );
+        let orig = b.files.iter().find(|x| x.name.contains("orig")).unwrap();
+        assert_eq!(orig.sha256.len(), 64);
+        assert!(orig.sha1.is_empty());
     }
 
     #[test]
@@ -243,5 +298,18 @@ mod tests {
     #[test]
     fn empty_ok() {
         assert!(SourcesIndex::parse("").unwrap().is_empty());
+    }
+
+    #[test]
+    fn pool_urls() {
+        let idx = SourcesIndex::parse(SRC).unwrap();
+        let b = &idx.get("bash")[0];
+        let urls = b.file_urls("https://deb.debian.org/debian");
+        assert_eq!(urls.len(), 2);
+        assert!(urls[0].starts_with("https://deb.debian.org/debian/pool/main/b/bash/bash_"));
+        assert_eq!(
+            b.dsc_url("https://deb.debian.org/debian").unwrap(),
+            "https://deb.debian.org/debian/pool/main/b/bash/bash_5.2.15-2.dsc"
+        );
     }
 }
