@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-apt-show-source
 - **Description:** Debian Sources-index parser: source stanzas, Files checksums, Binaries list, source_of_binary lookup.
-- **Implementation:** Rust crate — 2 source file(s), ~375 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~443 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** docs: per-family Debian convention rules in agent status (2026-12-09)
-- **Working tree:** 1 uncommitted change(s)
+- **Last commit:** Parse real Sources Files/Checksums-* format + pool URLs (2026-12-09)
+- **Working tree:** clean
 
 ## Connection status
 
