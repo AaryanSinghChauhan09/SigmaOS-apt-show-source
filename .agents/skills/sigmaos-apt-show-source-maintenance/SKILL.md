@@ -1,6 +1,6 @@
 ---
 name: sigmaos-apt-show-source-maintenance
-description: Maintain SigmaOS-apt-show-source (system): Debian Sources-index parser: source stanzas, Files checksums, Binaries list, source_of_binary lookup.
+description: "Maintain SigmaOS-apt-show-source (system): Debian Sources-index parser: source stanzas, Files checksums, Binaries list, source_of_binary lookup."
 ---
 
 # SigmaOS-apt-show-source Maintenance & Parity Skill
