@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#![forbid(unsafe_code)]
 //! SigmaOS-apt-show-source — query a Debian `Sources` index.
 //!
 //! `apt-show-source [--file PATH|-] <command>`:
