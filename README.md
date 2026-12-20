@@ -1,28 +1,53 @@
 # SigmaOS-apt-show-source
 
-No GitHub description is set; component scope remains unclassified.
+`apt-show-source`-compatible source-package query tool for SigmaOS — list source names, show source records, and map binary→source packages.
 
 - **Category:** Package Management
 - **Engine:** package_manager
 - **Language:** Rust
+
+## Usage
+
+```sh
+apt-show-source names            # list source package names
+apt-show-source show <name>      # show a source package record
+apt-show-source bin <name>       # source package of a binary package
+```
+
+Reads the Sources index (`--lists DIR` style path selection); records follow deb822 format.
 
 ## Build & Test
 
 ```sh
 cargo build
 cargo test
+cargo clippy -- -D warnings
+cargo fmt --check
 ```
 
-Part of the SigmaOS multi-repository component ecosystem.
+Tests follow AAA pattern; where the component mirrors a standard Debian
+tool, output is verified byte-identical against the reference
+implementation.
 
 ## Packaging
 
 `scripts/build-deb.sh` builds the binary with cargo and packs it as
-`sigmaos-apt-show-source_<ver>_<arch>.deb` via `dpkg-deb` for the SigmaOS Debian overlay
-(`SigmaOS-pkgs-deb`, suite `trixie-sigmaos`). The binary
-installs as `/usr/bin/sigmaos-apt-show-source` — never the upstream archive name — so
-it cannot collide with the corresponding Debian package.
-`tests/build-deb.sh` verifies the package. Flags: `--debug`,
-`--output=DIR`, `--version=VER` (default `0.1.0-1` from `Cargo.toml`).
+`sigmaos-apt-show-source_<ver>_<arch>.deb` via `dpkg-deb` for the SigmaOS Debian
+overlay (`SigmaOS-pkgs-deb`, suite `trixie-sigmaos`). The binary
+installs as `/usr/bin/sigmaos-apt-show-source` — deliberately **not** the
+upstream archive name — so it cannot collide with the corresponding
+Debian package. `tests/build-deb.sh` verifies the package. Flags:
+`--debug`, `--output=DIR`, `--version=VER` (default `0.1.0-1` from
+`Cargo.toml`).
+
+## Debian-track readiness
+
+Ships as `sigmaos-apt-show-source` in the `trixie-sigmaos` apt overlay — open
+release gates (signed publish, HTTPS hosting, installed-system
+verification) are tracked in `STATUS.md` "Debian-track readiness".
 
 ## See Also
+
+- [SigmaOS-pkgs-deb](https://github.com/AaryanSinghChauhan09/SigmaOS-pkgs-deb) — overlay publish pipeline
+- [SigmaOS-apt](https://github.com/AaryanSinghChauhan09/SigmaOS-apt) — apt front-end
+- [SigmaOS-dpkg](https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg) — dpkg core
