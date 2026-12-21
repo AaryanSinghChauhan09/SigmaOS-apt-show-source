@@ -4,7 +4,7 @@ Debian Sources-index parser: source stanzas, Files checksums, Binaries list, sou
 
 ## Overview
 
-`SigmaOS-apt-show-source` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-apt-show-source` — Debian Sources-index parser: source stanzas, Files checksums, Binaries list, source_of_binary lookup. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
