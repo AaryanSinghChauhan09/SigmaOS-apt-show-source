@@ -7,7 +7,7 @@ description = "Debian Sources-index parser: source stanzas, Files checksums, Bin
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["apt-show-source", "sigmaos-apt-show-source"]
 depends_on = []
 
 [maturity]
