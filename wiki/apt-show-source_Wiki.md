@@ -4,7 +4,7 @@ Debian Sources-index parser: source stanzas, Files checksums, Binaries list, sou
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `apt-show-source`, `sigmaos-apt-show-source`
 - **Maturity:** Implemented
 - **Language:** rust
 
