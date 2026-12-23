@@ -4,6 +4,7 @@ tier = 2
 stability = "beta"
 language = "rust"
 description = "Debian Sources-index parser: source stanzas, Files checksums, Binaries list, source_of_binary lookup."
+license = "GPL-3.0-or-later"
 upstream = []
 
 [contract]
