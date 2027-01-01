@@ -89,7 +89,7 @@ Section: utils
 Priority: optional
 Depends: libc6
 Description: Debian Sources-index parser: source stanzas, Files checksums, Binaries list, source_of_binary lookup.
- Debian Sources-index parser: source stanzas, Files checksums, Binaries list, source_of_binary lookup.
+ SigmaOS component: Debian Sources-index parser: source stanzas, Files checksums, Binaries list, source_of_binary lookup.
 CTL
 
 PKG_DESC="$(sed -n 's/^Description: //p' "${STAGE}/DEBIAN/control" | head -1)"
